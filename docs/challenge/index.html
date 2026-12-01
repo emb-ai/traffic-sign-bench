@@ -6,10 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>TrafficSignBench · Знаете ли вы ПДД?</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css">
+  <link rel="stylesheet" href="static/style.css?v=3">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -77,31 +74,31 @@
       <button class="steer steer--right" data-control="right" aria-label="Руль вправо"><svg><use href="#i-right"/></svg></button>
 
       <aside class="gta-hud" id="gta-hud" hidden>
-        <img class="gta-hud__portrait" src="static/img/gta/portrait.jpeg" alt="Водитель">
+        <img class="gta-hud__portrait" data-src="static/img/gta/portrait.jpeg" alt="Водитель">
         <div class="gta-hud__money-wrap">
           <div class="gta-hud__money" id="gta-money">2 000 р</div>
           <span class="gta-hud__fine" id="gta-fine" hidden></span>
         </div>
-        <img class="gta-hud__stars" id="gta-stars" src="static/img/gta/0-stars.png" alt="Звёзды нарушений">
+        <img class="gta-hud__stars" id="gta-stars" alt="Звёзды нарушений">
       </aside>
 
       <div class="raid" id="raid" hidden>
-        <img class="raid__car raid__car--left" src="static/img/gta/sheriff-car.png" alt="" aria-hidden="true">
-        <img class="raid__car raid__car--right" src="static/img/gta/sheriff-car.png" alt="" aria-hidden="true">
-        <img class="raid__cop raid__cop--left" src="static/img/gta/policeman-2.png" alt="" aria-hidden="true">
-        <img class="raid__cop raid__cop--right" src="static/img/gta/policeman-1.png" alt="" aria-hidden="true">
-        <img class="raid__driver raid__driver--free" src="static/img/gta/driver.png" alt="" aria-hidden="true">
-        <img class="raid__driver raid__driver--cuffed" src="static/img/gta/driver-cuffed.png" alt="" aria-hidden="true">
+        <img class="raid__car raid__car--left" data-src="static/img/gta/sheriff-car.png" alt="" aria-hidden="true">
+        <img class="raid__car raid__car--right" data-src="static/img/gta/sheriff-car.png" alt="" aria-hidden="true">
+        <img class="raid__cop raid__cop--left" data-src="static/img/gta/policeman-2.png" alt="" aria-hidden="true">
+        <img class="raid__cop raid__cop--right" data-src="static/img/gta/policeman-1.png" alt="" aria-hidden="true">
+        <img class="raid__driver raid__driver--free" data-src="static/img/gta/driver.png" alt="" aria-hidden="true">
+        <img class="raid__driver raid__driver--cuffed" data-src="static/img/gta/driver-cuffed.png" alt="" aria-hidden="true">
         <p class="raid__bubble">Штрафом не обойдемся. Выходим из машины</p>
       </div>
 
       <div class="wasted" id="wasted" hidden>
-        <img class="wasted__img" src="static/img/gta/wasted.png" alt="Wasted">
+        <img class="wasted__img" data-src="static/img/gta/wasted.png" alt="Wasted">
       </div>
 
       <div class="overlay" id="brief">
         <div class="sheet sheet--center">
-          <img class="brief__sign" id="brief-sign" src="static/img/2.4.png" alt="">
+          <img class="brief__sign" id="brief-sign" alt="">
           <p class="brief__code" id="brief-code">Знак 2.4</p>
           <h2 id="brief-title">Следуйте по <span class="route">зелёному маршруту</span> до финиша</h2>
           <p class="muted" id="brief-text">Соблюдайте ПДД и знаки на пути.</p>
@@ -120,7 +117,7 @@
             <div class="bust__bubble" id="bust-bubble" hidden>
               Решил срезать путь? Как будем решать вопрос?
             </div>
-            <img class="bust__cop" src="static/img/policeman.webp" alt="Инспектор" draggable="false">
+            <img class="bust__cop" data-src="static/img/policeman.webp" alt="Инспектор" draggable="false">
           </div>
         </div>
         <div class="bust__panel" id="bust-panel" hidden>
@@ -147,7 +144,7 @@
             <span id="penalty-law"></span>
           </div>
           <div class="reveal" id="reveal" hidden>
-            <img id="reveal-img" src="static/img/2.4.png" alt="">
+            <img id="reveal-img" alt="">
             <div><b id="reveal-title"></b><span id="reveal-meaning"></span></div>
           </div>
           <div class="row">
@@ -166,7 +163,7 @@
     </div>
   </section>
 
-  <script src="static/backend.js"></script>
-  <script src="static/app.js"></script>
+  <script src="static/backend.js?v=3"></script>
+  <script src="static/app.js?v=3"></script>
 </body>
 </html>

@@ -125,9 +125,9 @@
   let wastedTimer = 0;
   const bustTimers = [];
   const audio = {
-    theme: new Audio("static/audio/gta-theme.mp3"),
-    crash: new Audio("static/audio/crash.mp3"),
-    wasted: new Audio("static/audio/wasted.mp3"),
+    theme: new Audio(),
+    crash: new Audio(),
+    wasted: new Audio(),
   };
   audio.theme.loop = true;
   audio.theme.volume = 0.45;
@@ -137,8 +137,17 @@
   audio.wasted.volume = 0.85;
   audio.wasted.preload = "none";
 
-  new Image().src = "static/img/policeman.webp";
-  for (let i = 0; i <= 5; i += 1) new Image().src = `static/img/gta/${i}-stars.png`;
+  function ensureAudio(clip, src) {
+    if (clip.getAttribute("src")) return;
+    clip.preload = "none";
+    clip.src = src;
+  }
+
+  function activateArt(root) {
+    (root || document).querySelectorAll("img[data-src]").forEach((img) => {
+      if (!img.getAttribute("src")) img.src = img.dataset.src;
+    });
+  }
 
   function nameStorageKey(name) {
     return String(name || "").trim().toLocaleLowerCase("ru-RU");
@@ -227,12 +236,15 @@
   }
 
   function playTheme() {
+    ensureAudio(audio.theme, "static/audio/gta-theme.mp3");
     stopMusic();
     const play = audio.theme.play();
     if (play?.catch) play.catch(() => {});
   }
 
   function playOnce(clip) {
+    if (clip === audio.crash) ensureAudio(clip, "static/audio/crash.mp3");
+    if (clip === audio.wasted) ensureAudio(clip, "static/audio/wasted.mp3");
     try {
       clip.pause();
       clip.currentTime = 0;
@@ -280,10 +292,16 @@
     revealImg.classList.toggle("is-wide", wide);
   }
 
+  let garlandReady = false;
+
   function showView(view) {
     viewName.hidden = view !== "name";
     viewMode.hidden = view !== "mode";
     viewDrive.hidden = view !== "drive";
+    if (view === "mode" && !garlandReady) {
+      garlandReady = true;
+      renderGarland();
+    }
     if (view !== "drive") {
       setDrivingControls(false);
       terminateBtn.hidden = true;
@@ -378,6 +396,7 @@
     localStorage.setItem(SCENARIO_KEY, id);
     markTicketOpened(id);
     renderModes();
+    activateArt(viewDrive);
     applySignChrome();
     hudName.textContent = playerName;
     liveHudActive = Boolean(currentMode().live_hud);
@@ -705,6 +724,7 @@
     crashSceneStarted = true;
     crashSceneDone = false;
     wastedShown = true;
+    activateArt(raid);
     if (!firstViolationSoundPlayed) {
       firstViolationSoundPlayed = true;
       playOnce(audio.crash);
@@ -797,15 +817,17 @@
   }
 
   function connect() {
-    hudStatus.textContent = "Запуск симулятора…";
-    paintPlaceholder("Загрузка…");
+    hudStatus.textContent = "Симулятор запускается…";
+    paintPlaceholder("Запуск…");
     const ws = new WebSocket(wsUrl());
     ws.binaryType = "blob";
     socket = ws;
     let sawFrame = false;
     let stallTimer = 0;
+    const bootDeadline = Date.now() + 130000;
     const armStall = () => {
       clearTimeout(stallTimer);
+      const wait = sawFrame ? 25000 : Math.max(0, bootDeadline - Date.now());
       stallTimer = setTimeout(() => {
         if (socket !== ws || crashSceneStarted || episodeFinished) return;
         ws.serverError = true;
@@ -817,7 +839,7 @@
             : "Запуск занял слишком много времени. Подождите минуту и попробуйте снова.",
           "Повторить",
         );
-      }, sawFrame ? 20000 : 40000);
+      }, wait);
     };
     armStall();
 
@@ -836,7 +858,10 @@
       } catch (_) {
         return;
       }
-      if (data.type === "ready") {
+      if (data.type === "booting") {
+        hudStatus.textContent = data.message || "Симулятор запускается. Обычно это до минуты.";
+        return;
+      } else if (data.type === "ready") {
         hudStatus.innerHTML = ROUTE_HINT_HTML;
       } else if (data.type === "telemetry") {
         onTelemetry(data);
@@ -978,6 +1003,5 @@
     hudStatus.textContent = "Завершение…";
   });
 
-  renderGarland();
   loadModes();
 })();

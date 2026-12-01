@@ -1279,8 +1279,15 @@ class ChallengeServer:
         receiver: asyncio.Task | None = None
         worker_read: asyncio.Task | None = None
         recorded_episodes: set[int] = set()
+        frames_started = False
         try:
             await ws.prepare(request)
+            await ws.send_json(
+                {
+                    "type": "booting",
+                    "message": "Симулятор запускается. Обычно это до минуты.",
+                }
+            )
             parent_connection, child_connection = self.process_context.Pipe()
             process = self.process_context.Process(
                 target=run_challenge_worker,
@@ -1309,13 +1316,41 @@ class ChallengeServer:
                             parent_connection.send(payload)
 
             receiver = asyncio.create_task(receive_commands())
+            boot_deadline = time.monotonic() + 120
+            next_boot_ping = time.monotonic() + 3
             while not ws.closed and not receiver.done():
-                worker_read = asyncio.create_task(
-                    asyncio.to_thread(parent_connection.recv)
-                )
-                done, _ = await asyncio.wait(
-                    (worker_read, receiver), return_when=asyncio.FIRST_COMPLETED
-                )
+                if worker_read is None or worker_read.done():
+                    worker_read = asyncio.create_task(
+                        asyncio.to_thread(parent_connection.recv)
+                    )
+                if frames_started:
+                    done, _ = await asyncio.wait(
+                        (worker_read, receiver), return_when=asyncio.FIRST_COMPLETED
+                    )
+                else:
+                    done, _ = await asyncio.wait(
+                        (worker_read, receiver),
+                        timeout=max(0.1, next_boot_ping - time.monotonic()),
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    if not done:
+                        now = time.monotonic()
+                        if now >= boot_deadline:
+                            await ws.send_json(
+                                {
+                                    "type": "error",
+                                    "code": "boot_timeout",
+                                    "message": (
+                                        "Симулятор слишком долго запускается. "
+                                        "Подождите минуту и попробуйте снова."
+                                    ),
+                                }
+                            )
+                            await ws.close()
+                            break
+                        await ws.send_json({"type": "booting"})
+                        next_boot_ping = now + 3
+                        continue
                 if receiver in done:
                     break
                 try:
@@ -1331,6 +1366,7 @@ class ChallengeServer:
                         )
                     break
                 worker_read = None
+                frames_started = True
 
                 if packet_type == "frame":
                     await ws.send_bytes(payload)
