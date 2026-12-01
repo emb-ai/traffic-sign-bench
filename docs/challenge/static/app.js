@@ -824,22 +824,40 @@
     socket = ws;
     let sawFrame = false;
     let stallTimer = 0;
+    let quietTimer = 0;
     const bootDeadline = Date.now() + 130000;
     const armStall = () => {
       clearTimeout(stallTimer);
-      const wait = sawFrame ? 25000 : Math.max(0, bootDeadline - Date.now());
+      clearTimeout(quietTimer);
+      if (!sawFrame) {
+        stallTimer = setTimeout(() => {
+          if (socket !== ws || crashSceneStarted || episodeFinished) return;
+          ws.serverError = true;
+          ws.close();
+          showBrief(
+            "Симулятор не отвечает",
+            "Запуск занял слишком много времени. Подождите минуту и попробуйте снова.",
+            "Повторить",
+          );
+        }, Math.max(0, bootDeadline - Date.now()));
+        return;
+      }
+      // A short gap is a slow tunnel, not a dead simulator. Closing here used
+      // to kill a live drive and show "кадры перестали приходить".
+      quietTimer = setTimeout(() => {
+        if (socket !== ws || crashSceneStarted || episodeFinished) return;
+        hudStatus.textContent = "Кадры задерживаются, симулятор на связи…";
+      }, 8000);
       stallTimer = setTimeout(() => {
         if (socket !== ws || crashSceneStarted || episodeFinished) return;
         ws.serverError = true;
         ws.close();
         showBrief(
           "Симулятор не отвечает",
-          sawFrame
-            ? "Кадры перестали приходить. Подождите минуту и попробуйте снова."
-            : "Запуск занял слишком много времени. Подождите минуту и попробуйте снова.",
+          "Кадры долго не приходят. Подождите минуту и попробуйте снова.",
           "Повторить",
         );
-      }, wait);
+      }, 90000);
     };
     armStall();
 
@@ -858,7 +876,9 @@
       } catch (_) {
         return;
       }
-      if (data.type === "booting") {
+      if (data.type === "tick" || (data.type === "booting" && sawFrame)) {
+        return;
+      } else if (data.type === "booting") {
         hudStatus.textContent = data.message || "Симулятор запускается. Обычно это до минуты.";
         return;
       } else if (data.type === "ready") {
@@ -876,6 +896,7 @@
     });
     ws.addEventListener("close", () => {
       clearTimeout(stallTimer);
+      clearTimeout(quietTimer);
       if (socket !== ws) return;
       socket = null;
       releaseControls();

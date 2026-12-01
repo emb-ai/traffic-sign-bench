@@ -1284,7 +1284,9 @@ class ChallengeServer:
             )
 
         self.active_sessions += 1
-        ws = web.WebSocketResponse(heartbeat=15, max_msg_size=16_384)
+        # No protocol ping: a quick tunnel often drops PONGs, and aiohttp then
+        # closes a live drive. Application messages keep the socket warm.
+        ws = web.WebSocketResponse(heartbeat=None, max_msg_size=16_384)
         parent_connection = None
         process = None
         receiver: asyncio.Task | None = None
@@ -1296,40 +1298,47 @@ class ChallengeServer:
         urgent: asyncio.Queue = asyncio.Queue()
         wake = asyncio.Event()
         writer: asyncio.Task | None = None
+        commands: asyncio.Queue = asyncio.Queue(maxsize=32)
+        command_task: asyncio.Task | None = None
         try:
             await ws.prepare(request)
 
             async def socket_writer() -> None:
                 nonlocal pending_telemetry, pending_frame
-                while not ws.closed:
-                    await wake.wait()
-                    wake.clear()
-                    while True:
-                        try:
-                            message = urgent.get_nowait()
-                        except asyncio.QueueEmpty:
-                            break
-                        await ws.send_json(message)
-                        if ws.closed:
-                            return
-                    if pending_telemetry is not None:
-                        message = pending_telemetry
-                        pending_telemetry = None
-                        await ws.send_json(message)
-                        if ws.closed:
-                            return
-                    if pending_frame is not None:
-                        frame = pending_frame
-                        pending_frame = None
-                        await ws.send_bytes(frame)
-                        if ws.closed:
-                            return
-                    if (
-                        pending_telemetry is not None
-                        or pending_frame is not None
-                        or not urgent.empty()
-                    ):
-                        wake.set()
+                try:
+                    while not ws.closed:
+                        await wake.wait()
+                        wake.clear()
+                        while True:
+                            try:
+                                message = urgent.get_nowait()
+                            except asyncio.QueueEmpty:
+                                break
+                            await ws.send_json(message)
+                            if ws.closed:
+                                return
+                        if pending_telemetry is not None:
+                            message = pending_telemetry
+                            pending_telemetry = None
+                            await ws.send_json(message)
+                            if ws.closed:
+                                return
+                        if pending_frame is not None:
+                            frame = pending_frame
+                            pending_frame = None
+                            await ws.send_bytes(frame)
+                            if ws.closed:
+                                return
+                        if (
+                            pending_telemetry is not None
+                            or pending_frame is not None
+                            or not urgent.empty()
+                        ):
+                            wake.set()
+                except (ConnectionResetError, RuntimeError, asyncio.CancelledError):
+                    return
+                except Exception as exc:
+                    print(f"[challenge] writer failed: {exc!r}", flush=True)
 
             def publish(message: dict[str, Any], *, droppable: bool = False) -> None:
                 nonlocal pending_telemetry
@@ -1364,14 +1373,32 @@ class ChallengeServer:
             child_connection.close()
             print(f"[challenge] start name={name!r} scenario={scenario_id}")
 
+            # A blocking pipe send here freezes the whole event loop: frames
+            # stop leaving, the phone decides the simulator died, and the
+            # worker then blocks on the full pipe too.
+            async def command_pump() -> None:
+                while True:
+                    payload = await commands.get()
+                    if payload is None or parent_connection is None:
+                        return
+                    try:
+                        await asyncio.to_thread(parent_connection.send, payload)
+                    except (BrokenPipeError, EOFError, OSError):
+                        return
+
+            command_task = asyncio.create_task(command_pump())
+
             async def receive_commands() -> None:
                 async for message in ws:
                     if message.type != WSMsgType.TEXT:
                         break
                     with contextlib.suppress(json.JSONDecodeError):
                         payload = json.loads(message.data)
-                        if isinstance(payload, dict):
-                            parent_connection.send(payload)
+                        if not isinstance(payload, dict):
+                            continue
+                        if commands.full() and payload.get("type") == "control":
+                            continue
+                        await commands.put(payload)
 
             receiver = asyncio.create_task(receive_commands())
             boot_deadline = time.monotonic() + 120
@@ -1383,8 +1410,16 @@ class ChallengeServer:
                     )
                 if frames_started:
                     done, _ = await asyncio.wait(
-                        (worker_read, receiver), return_when=asyncio.FIRST_COMPLETED
+                        (worker_read, receiver),
+                        timeout=2,
+                        return_when=asyncio.FIRST_COMPLETED,
                     )
+                    if not done:
+                        # The phone treats 25s of silence as a dead simulator
+                        # and closes the drive, even while the next frame is
+                        # still being drawn.
+                        publish({"type": "tick"})
+                        continue
                 else:
                     done, _ = await asyncio.wait(
                         (worker_read, receiver),
@@ -1463,14 +1498,20 @@ class ChallengeServer:
         except (ConnectionResetError, asyncio.CancelledError):
             pass
         finally:
-            for task in (writer, receiver, worker_read):
-                if task is not None:
-                    task.cancel()
-                    with contextlib.suppress(asyncio.CancelledError, Exception):
-                        await task
+            with contextlib.suppress(Exception):
+                commands.put_nowait(None)
+            pending = [task for task in (writer, command_task, receiver, worker_read) if task is not None]
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.wait(pending, timeout=1.0)
             if parent_connection is not None:
-                with contextlib.suppress(OSError, EOFError):
-                    parent_connection.send({"type": "close"})
+                def _close_worker() -> None:
+                    with contextlib.suppress(OSError, EOFError, BrokenPipeError):
+                        parent_connection.send({"type": "close"})
+
+                with contextlib.suppress(asyncio.TimeoutError):
+                    await asyncio.wait_for(asyncio.to_thread(_close_worker), timeout=1.0)
             if process is not None:
                 await asyncio.to_thread(process.join, 2.0)
                 if process.is_alive():
