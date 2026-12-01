@@ -177,6 +177,42 @@ SCENARIO_SPECS = (
             ("spawn_velocity_ms", 8.0), ("auxiliary_agent", False),
         ),
     ),
+    ScenarioSpec(
+        "min_speed", "min_speed", "Minimum speed",
+        "Drove below the posted minimum speed",
+        "",
+        source_subdir="blocked_road",
+        row_overrides=(
+            ("pdd_code", "4.6"), ("sign_code", "4.6"),
+            ("sign_type", "speed"), ("place_speed_sign", True),
+            # Phone-friendly floor: start slow, accelerate to ≥30 km/h in zone.
+            ("v_target_kmh", 30.0), ("sign_s", 170.0),
+            ("spawn_distance_before_end", 70.0),
+            ("spawn_velocity_ms", 3.0), ("auxiliary_agent", False),
+            ("traffic_density", 0.0),
+            ("show_npc_vehicles", False),
+        ),
+    ),
+    ScenarioSpec(
+        # PDD 8.5 / 8.6 — right turn from the extreme right lane. Uses a
+        # multi-lane yield junction with a right-turn route; no plate in-sim.
+        "right_turn", "right_turn", "Right turn from rightmost lane",
+        "Turned right not from the extreme right lane",
+        "",
+        source_subdir="yield",
+        scene_index=53,
+        row_overrides=(
+            ("pdd_code", "8.5"), ("sign_code", "8.5"),
+            ("sign_type", "right_turn"), ("sign_family", "maneuver"),
+            ("spawn_lane_num", 1),
+            ("spawn_distance_before_end", 55.0),
+            ("destination_max_along_m", 60.0),
+            ("auxiliary_agent", False),
+            ("traffic_density", 0.0),
+            ("show_npc_vehicles", False),
+            ("demo_no_signs", True),
+        ),
+    ),
 )
 SCENARIOS_BY_ID = {scenario.id: scenario for scenario in SCENARIO_SPECS}
 FILM_HALF_M = 18.0
@@ -188,7 +224,9 @@ SPEED_DEST_AHEAD_M = 60.0
 # Detour checker normally starts ~15 m before cones; demo only fails on contact.
 DETOUR_CONTACT_ZONE_M = 2.5
 # Same-edge demos need the along-cap arrive check (MetaDrive route is degenerate).
-SAME_EDGE_ARRIVE_SCENARIOS = frozenset({"crosswalk", "detour", "speed_limit"})
+SAME_EDGE_ARRIVE_SCENARIOS = frozenset(
+    {"crosswalk", "detour", "speed_limit", "min_speed"}
+)
 
 
 def load_manifest_row(path: Path, index: int) -> dict[str, Any]:
@@ -280,15 +318,16 @@ class DemoSession:
                 _reposition_ego_before_lane_end(self.base_env, spawn_distance)
             _apply_manifest_ego_destination(self.base_env, self.row)
             _apply_destination_along_cap(self.base_env, self.row)
-            place_signs_for_row(
-                self.base_env,
-                self.row,
-                scenes_root=self.scenes_root,
-                distance_before_end=float(
-                    self.row.get("sign_distance_before_end", 20.0)
-                ),
-                show_model=True,
-            )
+            if not bool(self.row.get("demo_no_signs")):
+                place_signs_for_row(
+                    self.base_env,
+                    self.row,
+                    scenes_root=self.scenes_root,
+                    distance_before_end=float(
+                        self.row.get("sign_distance_before_end", 20.0)
+                    ),
+                    show_model=True,
+                )
             # Episode runner installs the zebra after reset; the demo must too
             # or the top-down film has no crossing and no pedestrians.
             if row_is_crosswalk(self.row):
@@ -298,8 +337,10 @@ class DemoSession:
                 self._soften_detour_approach_rule()
                 # After signs exist so we can park the finish past the cones.
                 self._set_destination_ahead_of_ego(DETOUR_DEST_AHEAD_M)
-            elif self.scenario.id == "speed_limit":
+            elif self.scenario.id in {"speed_limit", "min_speed"}:
                 self._set_destination_ahead_of_ego(SPEED_DEST_AHEAD_M)
+            elif self.scenario.id == "right_turn":
+                self._install_right_turn_rule()
             self._spawn_auxiliary_agents()
             self._update_follow_cam()
         except Exception:
@@ -402,6 +443,17 @@ class DemoSession:
                 lane_len - 0.1 if lane_len > 0.1 else obstacle,
                 obstacle,
             )
+
+    def _install_right_turn_rule(self) -> None:
+        """Invisible PDD 8.5/8.6 checker; no plate in the top-down film."""
+        from traffic_bench.demo.right_turn_rule import ExtremeRightTurnRule
+
+        manager = getattr(self.base_env.engine, "traffic_sign_manager", None)
+        if manager is None:
+            return
+        manager.signs.clear()
+        manager.rules.clear()
+        manager.add_rule(ExtremeRightTurnRule())
 
     def _prime_extra_crosswalk_pedestrians(self) -> None:
         """Schedule a few more walkers so the crossing reads clearly at start."""
@@ -720,6 +772,10 @@ class DemoSession:
             progress = "Do not cross the restriction line"
         elif self.scenario.id == "speed_limit":
             progress = "Brake to 20 km/h before entering the zone"
+        elif self.scenario.id == "min_speed":
+            progress = "Keep at least 30 km/h in the minimum-speed zone"
+        elif self.scenario.id == "right_turn":
+            progress = "Change to the rightmost lane, then turn right"
         elif self.scenario.id == "detour":
             progress = "Move right to pass the obstacle"
         else:

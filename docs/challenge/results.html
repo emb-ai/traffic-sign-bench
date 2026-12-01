@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>TrafficSignBench · Зал славы</title>
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body class="results-page">
+  <main class="board">
+    <header class="board__head">
+      <div>
+        <p class="brand">TrafficSignBench · живая таблица</p>
+        <h1>Зал славы</h1>
+        <p class="muted">SCD (Sign-Compliant Destination) — доехал до финиша <em>и</em> соблюдал знак.</p>
+      </div>
+      <figure class="qr" id="qr" hidden>
+        <img id="qr-img" alt="QR-код для участия">
+        <figcaption>Сканируйте и попробуйте</figcaption>
+      </figure>
+    </header>
+
+    <nav class="board-tabs" id="board-tabs" aria-label="Таблицы результатов">
+      <button type="button" class="board-tab is-active" data-tab="combined">Зал славы</button>
+      <button type="button" class="board-tab" data-tab="yield"><span>Билет 1</span><span class="ticket-hint" hidden></span></button>
+      <button type="button" class="board-tab" data-tab="crosswalk"><span>Билет 2</span><span class="ticket-hint" hidden></span></button>
+      <button type="button" class="board-tab" data-tab="min_speed"><span>Билет 3</span><span class="ticket-hint" hidden></span></button>
+      <button type="button" class="board-tab" data-tab="right_turn"><span>Билет 4</span><span class="ticket-hint" hidden></span></button>
+    </nav>
+
+    <section class="stats" id="stats-scenario" hidden>
+      <div><b id="s-players">0</b><span>участников</span></div>
+      <div><b id="s-attempts">0</b><span>попыток</span></div>
+      <div><b id="s-rate">—</b><span>SCD по попыткам</span></div>
+    </section>
+
+    <section class="stats" id="stats-combined">
+      <div><b id="c-players">0</b><span>участников</span></div>
+      <div><b id="c-both">0</b><span>число попыток</span></div>
+      <div><b id="c-rate">—</b><span>доля со всеми SCD</span></div>
+    </section>
+
+    <div class="table-wrap" id="table-scenario" hidden>
+      <table>
+        <thead>
+          <tr>
+            <th></th><th>Имя</th><th>Знак</th><th>Доехал</th><th>Соблюдал знак</th><th>SCD</th><th>Лучшее время</th><th>Попыток</th>
+          </tr>
+        </thead>
+        <tbody id="board-body">
+          <tr><td colspan="8" class="muted">Пока никто не проехал. Будьте первым!</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-wrap" id="table-combined">
+      <table>
+        <thead>
+          <tr id="combined-head">
+            <th></th>
+            <th>Имя</th>
+            <th class="ticket-col" data-scenario="yield"><span>Билет 1</span><span class="ticket-hint" hidden></span></th>
+            <th class="ticket-col" data-scenario="crosswalk"><span>Билет 2</span><span class="ticket-hint" hidden></span></th>
+            <th class="ticket-col" data-scenario="min_speed"><span>Билет 3</span><span class="ticket-hint" hidden></span></th>
+            <th class="ticket-col" data-scenario="right_turn"><span>Билет 4</span><span class="ticket-hint" hidden></span></th>
+            <th>Все SCD</th>
+            <th>Сумма лучших</th>
+            <th>Попыток</th>
+          </tr>
+        </thead>
+        <tbody id="combined-body">
+          <tr><td colspan="9" class="muted">Пока никто не проехал. Будьте первым!</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="board__sub">Последние заезды</h2>
+    <ul class="feed" id="feed"></ul>
+
+    <a class="btn btn--dark board__play" href="./">Пройти самому</a>
+  </main>
+  <script src="static/backend.js"></script>
+  <script src="static/results.js"></script>
+</body>
+</html>

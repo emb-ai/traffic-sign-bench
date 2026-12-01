@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>TrafficSignBench · Знаете ли вы ПДД?</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.477 2 2 6.584 2 12.253c0 4.526 2.865 8.363 6.839 9.712.5.094.682-.222.682-.482 0-.237-.009-.866-.014-1.7-2.782.617-3.369-1.37-3.369-1.37-.455-1.177-1.11-1.49-1.11-1.49-.908-.635.069-.622.069-.622 1.003.072 1.53 1.05 1.53 1.05.892 1.559 2.341 1.109 2.91.848.091-.66.35-1.11.636-1.365-2.22-.258-4.555-1.138-4.555-5.064 0-1.119.39-2.033 1.029-2.75-.103-.258-.446-1.296.098-2.7 0 0 .84-.274 2.75 1.05A9.36 9.36 0 0 1 12 6.844a9.36 9.36 0 0 1 2.504.345c1.909-1.324 2.747-1.05 2.747-1.05.546 1.404.202 2.442.1 2.7.64.717 1.028 1.631 1.028 2.75 0 3.936-2.339 4.803-4.566 5.056.359.317.679.942.679 1.9 0 1.371-.012 2.477-.012 2.813 0 .262.18.58.688.481A10.02 10.02 0 0 0 22 12.253C22 6.584 17.523 2 12 2Z"/></symbol>
+  </svg>
+
+  <section class="view view--name" id="view-name">
+    <div class="intro">
+      <div class="intro__top">
+        <p class="brand">TrafficSignBench</p>
+        <div class="social">
+          <a class="social__link" href="https://github.com/emb-ai/traffic-sign-bench/tree/main" target="_blank" rel="noopener noreferrer" aria-label="GitHub проекта" title="GitHub">
+            <svg class="social__icon" aria-hidden="true"><use href="#i-github"/></svg>
+          </a>
+          <a class="social__star" href="https://github.com/emb-ai/traffic-sign-bench/tree/main" target="_blank" rel="noopener noreferrer" title="Поставьте звёздочку ⭐">
+            <img src="static/img/gta/angelic.png" alt="" class="social__angel">
+            <span class="social__hint">⭐</span>
+          </a>
+        </div>
+      </div>
+      <h1>Насколько хорошо вы знаете ПДД?</h1>
+      <p class="muted">Проедьте сценарий в симуляторе MetaDrive — тот же тест, который мы даём моделям автономного транспорта.</p>
+      <form id="name-form" autocomplete="off">
+        <input id="name-input" name="name" maxlength="32" placeholder="Ваша фамилия" aria-label="Ваша фамилия" required enterkeyhint="go">
+        <p class="name-warn" id="name-warn" hidden>
+          Фамилия уже есть в зале славы. Продолжая, вы добавите результат к этой записи — убедитесь, что это вы.
+        </p>
+        <button type="submit" class="btn btn--dark" id="name-submit">Продолжить</button>
+        <button type="button" class="btn" id="name-confirm" hidden>Это я — продолжить</button>
+      </form>
+      <a class="link" href="results.html">Зал славы</a>
+    </div>
+  </section>
+
+  <section class="view view--mode" id="view-mode" hidden>
+    <div class="intro intro--mode">
+      <p class="brand">TrafficSignBench</p>
+      <h1>Симулятор ПДД экзамена</h1>
+      <p class="ticket-sub">Тяните билет…👮</p>
+
+      <div class="garland" id="garland" aria-hidden="true"></div>
+
+      <div class="ticket-grid" id="mode-grid"></div>
+
+      <button type="button" class="link link--btn" id="mode-back">← Сменить фамилию</button>
+    </div>
+  </section>
+
+  <section class="view view--drive" id="view-drive" hidden>
+    <header class="hud">
+      <span class="hud__name" id="hud-name"></span>
+      <div class="hud__speed"><b id="hud-speed">0</b><span>км/ч</span></div>
+      <div class="hud__right">
+        <button type="button" class="btn-terminate" id="terminate-btn" hidden>Terminate</button>
+        <span class="hud__time"><b id="hud-time">0.0</b> с</span>
+      </div>
+    </header>
+    <p class="hud__status" id="hud-status">Следуйте по <span class="route">зелёному маршруту</span></p>
+
+    <div class="stage">
+      <canvas id="sim-canvas" width="720" height="720"></canvas>
+      <button class="steer steer--left" data-control="left" aria-label="Руль влево"><svg><use href="#i-left"/></svg></button>
+      <button class="steer steer--right" data-control="right" aria-label="Руль вправо"><svg><use href="#i-right"/></svg></button>
+
+      <aside class="gta-hud" id="gta-hud" hidden>
+        <img class="gta-hud__portrait" src="static/img/gta/portrait.jpeg" alt="Водитель">
+        <div class="gta-hud__money-wrap">
+          <div class="gta-hud__money" id="gta-money">2 000 р</div>
+          <span class="gta-hud__fine" id="gta-fine" hidden></span>
+        </div>
+        <img class="gta-hud__stars" id="gta-stars" src="static/img/gta/0-stars.png" alt="Звёзды нарушений">
+      </aside>
+
+      <div class="raid" id="raid" hidden>
+        <img class="raid__car raid__car--left" src="static/img/gta/sheriff-car.png" alt="" aria-hidden="true">
+        <img class="raid__car raid__car--right" src="static/img/gta/sheriff-car.png" alt="" aria-hidden="true">
+        <img class="raid__cop raid__cop--left" src="static/img/gta/policeman-2.png" alt="" aria-hidden="true">
+        <img class="raid__cop raid__cop--right" src="static/img/gta/policeman-1.png" alt="" aria-hidden="true">
+        <img class="raid__driver raid__driver--free" src="static/img/gta/driver.png" alt="" aria-hidden="true">
+        <img class="raid__driver raid__driver--cuffed" src="static/img/gta/driver-cuffed.png" alt="" aria-hidden="true">
+        <p class="raid__bubble">Штрафом не обойдемся. Выходим из машины</p>
+      </div>
+
+      <div class="wasted" id="wasted" hidden>
+        <img class="wasted__img" src="static/img/gta/wasted.png" alt="Wasted">
+      </div>
+
+      <div class="overlay" id="brief">
+        <div class="sheet sheet--center">
+          <img class="brief__sign" id="brief-sign" src="static/img/2.4.png" alt="">
+          <p class="brief__code" id="brief-code">Знак 2.4</p>
+          <h2 id="brief-title">Следуйте по <span class="route">зелёному маршруту</span> до финиша</h2>
+          <p class="muted" id="brief-text">Соблюдайте ПДД и знаки на пути.</p>
+          <button class="btn btn--dark btn--wide" id="start-btn">Начать</button>
+          <button type="button" class="link link--btn" id="change-mode">К выбору билета</button>
+        </div>
+      </div>
+
+      <div class="bust" id="bust" hidden aria-live="polite">
+        <div class="bust__banner" id="bust-banner">
+          <span class="bust__badge">Нарушение</span>
+          <strong id="bust-banner-title">Съезд с дороги</strong>
+        </div>
+        <div class="bust__ground">
+          <div class="bust__actor" id="bust-actor">
+            <div class="bust__bubble" id="bust-bubble" hidden>
+              Решил срезать путь? Как будем решать вопрос?
+            </div>
+            <img class="bust__cop" src="static/img/policeman.webp" alt="Инспектор" draggable="false">
+          </div>
+        </div>
+        <div class="bust__panel" id="bust-panel" hidden>
+          <div class="penalty">
+            <b id="bust-penalty-text"></b>
+            <span id="bust-penalty-law"></span>
+          </div>
+          <p class="fineprint">Типичные санкции по КоАП РФ; на практике зависят от обстоятельств.</p>
+          <div class="row">
+            <button class="btn" id="bust-retry">Ещё раз</button>
+            <a class="btn btn--dark" href="results.html">Зал славы</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay" id="result" hidden>
+        <div class="sheet sheet--center">
+          <div class="verdict" id="verdict"></div>
+          <h2 id="result-title"></h2>
+          <p class="muted" id="result-detail"></p>
+          <ul class="violation-list" id="violation-list" hidden></ul>
+          <div class="penalty" id="penalty" hidden>
+            <b id="penalty-text"></b>
+            <span id="penalty-law"></span>
+          </div>
+          <div class="reveal" id="reveal" hidden>
+            <img id="reveal-img" src="static/img/2.4.png" alt="">
+            <div><b id="reveal-title"></b><span id="reveal-meaning"></span></div>
+          </div>
+          <div class="row">
+            <button class="btn" id="retry-btn">Ещё раз</button>
+            <a class="btn btn--dark" href="results.html">Зал славы</a>
+          </div>
+          <button type="button" class="link link--btn" id="result-change-mode">К выбору билета</button>
+          <p class="fineprint" id="fineprint" hidden>Типичные санкции по КоАП РФ; на практике зависят от обстоятельств.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="pedals" id="pedals" hidden>
+      <button class="pedal pedal--brake" data-control="down">Тормоз</button>
+      <button class="pedal pedal--gas" data-control="up">Газ</button>
+    </div>
+  </section>
+
+  <script src="static/backend.js"></script>
+  <script src="static/app.js"></script>
+</body>
+</html>

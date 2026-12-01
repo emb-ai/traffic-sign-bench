@@ -80,6 +80,19 @@ The script starts the demo server and a Cloudflare Quick Tunnel, then prints:
 Open either link. The `?ws=` value is remembered in `localStorage` for later
 visits to the Pages site until the tunnel URL changes.
 
+### Sign challenge
+
+The phone challenge is a separate page on the same site:
+
+https://emb-ai.github.io/traffic-sign-bench/challenge/
+
+Pages serves the page, music, and pictures. MetaDrive stays on this machine.
+Start it with `bash tools/run_challenge_tmux.sh` and share the printed
+`?api=https://…` link, not the bare tunnel host. The page remembers that
+address and stops waiting if it goes dead. A named Cloudflare tunnel (set
+`CLOUDFLARE_TUNNEL_TOKEN` and `TRAFFIC_BENCH_PUBLIC_URL`) keeps the address
+fixed across restarts.
+
 ### Stable reverse proxy
 
 For a fixed hostname, terminate TLS yourself and set:
