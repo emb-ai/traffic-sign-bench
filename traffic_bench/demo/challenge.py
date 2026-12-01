@@ -21,6 +21,7 @@ import multiprocessing as mp
 import re
 import time
 import unicodedata
+from queue import Empty, Full
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -721,6 +722,7 @@ def episode_flags(session: DemoSession) -> dict[str, bool]:
 
 def run_challenge_worker(
     connection: Any,
+    command_queue: Any,
     scenario: ChallengeScenario,
     frame_interval: float,
     idle_timeout: float,
@@ -766,12 +768,19 @@ def run_challenge_worker(
         last_activity_at = time.monotonic()
         next_frame = last_activity_at
 
-        while True:
-            while connection.poll():
-                command = connection.recv()
+        def drain_commands() -> bool:
+            """Apply queued phone buttons. Returns True when the drive should end."""
+            nonlocal episode, final_sent, last_activity_at, next_frame
+            while True:
+                try:
+                    command = command_queue.get_nowait()
+                except Empty:
+                    return False
+                if not isinstance(command, dict):
+                    continue
                 command_type = command.get("type")
                 if command_type == "close":
-                    return
+                    return True
                 if command_type == "control":
                     session.set_controls(command)
                     last_activity_at = time.monotonic()
@@ -784,6 +793,10 @@ def run_challenge_worker(
                     final_sent = False
                     last_activity_at = time.monotonic()
                     next_frame = last_activity_at
+
+        while True:
+            if drain_commands():
+                return
 
             if idle_timeout > 0 and time.monotonic() - last_activity_at >= idle_timeout:
                 connection.send(
@@ -1298,8 +1311,7 @@ class ChallengeServer:
         urgent: asyncio.Queue = asyncio.Queue()
         wake = asyncio.Event()
         writer: asyncio.Task | None = None
-        commands: asyncio.Queue = asyncio.Queue(maxsize=32)
-        command_task: asyncio.Task | None = None
+        command_queue = None
         try:
             await ws.prepare(request)
 
@@ -1355,11 +1367,16 @@ class ChallengeServer:
                     "message": "Симулятор запускается. Обычно это до минуты.",
                 }
             )
-            parent_connection, child_connection = self.process_context.Pipe()
+            parent_connection, child_connection = self.process_context.Pipe(duplex=False)
+            # Buttons travel on their own queue. Sending them on the frame pipe
+            # from another thread corrupted that pipe: frames froze and the
+            # held gas never reached the car.
+            command_queue = self.process_context.Queue(maxsize=32)
             process = self.process_context.Process(
                 target=run_challenge_worker,
                 args=(
                     child_connection,
+                    command_queue,
                     scenario,
                     self.frame_interval,
                     self.idle_timeout,
@@ -1373,20 +1390,21 @@ class ChallengeServer:
             child_connection.close()
             print(f"[challenge] start name={name!r} scenario={scenario_id}")
 
-            # A blocking pipe send here freezes the whole event loop: frames
-            # stop leaving, the phone decides the simulator died, and the
-            # worker then blocks on the full pipe too.
-            async def command_pump() -> None:
-                while True:
-                    payload = await commands.get()
-                    if payload is None or parent_connection is None:
+            def push_command(payload: dict[str, Any]) -> None:
+                if command_queue is None:
+                    return
+                try:
+                    command_queue.put_nowait(payload)
+                    return
+                except Full:
+                    if payload.get("type") == "control":
                         return
-                    try:
-                        await asyncio.to_thread(parent_connection.send, payload)
-                    except (BrokenPipeError, EOFError, OSError):
-                        return
-
-            command_task = asyncio.create_task(command_pump())
+                # A full queue is stale gas packets. Drop one so terminate,
+                # restart, and close still get through.
+                with contextlib.suppress(Empty):
+                    command_queue.get_nowait()
+                with contextlib.suppress(Full):
+                    command_queue.put_nowait(payload)
 
             async def receive_commands() -> None:
                 async for message in ws:
@@ -1394,11 +1412,8 @@ class ChallengeServer:
                         break
                     with contextlib.suppress(json.JSONDecodeError):
                         payload = json.loads(message.data)
-                        if not isinstance(payload, dict):
-                            continue
-                        if commands.full() and payload.get("type") == "control":
-                            continue
-                        await commands.put(payload)
+                        if isinstance(payload, dict):
+                            push_command(payload)
 
             receiver = asyncio.create_task(receive_commands())
             boot_deadline = time.monotonic() + 120
@@ -1498,20 +1513,14 @@ class ChallengeServer:
         except (ConnectionResetError, asyncio.CancelledError):
             pass
         finally:
-            with contextlib.suppress(Exception):
-                commands.put_nowait(None)
-            pending = [task for task in (writer, command_task, receiver, worker_read) if task is not None]
+            if command_queue is not None:
+                with contextlib.suppress(Full, Exception):
+                    command_queue.put_nowait({"type": "close"})
+            pending = [task for task in (writer, receiver, worker_read) if task is not None]
             for task in pending:
                 task.cancel()
             if pending:
                 await asyncio.wait(pending, timeout=1.0)
-            if parent_connection is not None:
-                def _close_worker() -> None:
-                    with contextlib.suppress(OSError, EOFError, BrokenPipeError):
-                        parent_connection.send({"type": "close"})
-
-                with contextlib.suppress(asyncio.TimeoutError):
-                    await asyncio.wait_for(asyncio.to_thread(_close_worker), timeout=1.0)
             if process is not None:
                 await asyncio.to_thread(process.join, 2.0)
                 if process.is_alive():
@@ -1520,6 +1529,9 @@ class ChallengeServer:
                 process.close()
             if parent_connection is not None:
                 parent_connection.close()
+            if command_queue is not None:
+                command_queue.close()
+                command_queue.cancel_join_thread()
             self.active_sessions -= 1
             if not ws.closed:
                 await ws.close()

@@ -236,8 +236,9 @@
   }
 
   function playTheme() {
-    ensureAudio(audio.theme, "static/audio/gta-theme.mp3");
-    stopMusic();
+    // The full theme is 5.7MB and was freezing the phone while frames arrived.
+    ensureAudio(audio.theme, "static/audio/gta-theme-loop.mp3");
+    if (!audio.theme.paused) return;
     const play = audio.theme.play();
     if (play?.catch) play.catch(() => {});
   }
@@ -403,9 +404,8 @@
     resetGtaHud();
     showView("drive");
     showBrief();
-    // Show money / wanted stars already on the brief, with theme music.
+    // Music starts on the drive button, not while the ticket is still opening.
     setGtaHudVisible(liveHudActive);
-    if (liveHudActive) playTheme();
     paintPlaceholder();
     if (socket) {
       socket.close();
