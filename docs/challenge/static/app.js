@@ -924,7 +924,7 @@
     drawing = true;
     try {
       const bitmap = await createImageBitmap(blob);
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      if (!pendingFrame) ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
     } finally {
       drawing = false;
@@ -985,7 +985,7 @@
 
   setInterval(() => {
     if (Object.values(controls).some(Boolean)) sendControls();
-  }, 250);
+  }, 100);
 
   window.addEventListener("blur", releaseControls);
   document.addEventListener("visibilitychange", () => {

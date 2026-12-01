@@ -59,9 +59,9 @@ python -u -m traffic_bench.demo.challenge \
   --host 0.0.0.0 \
   --port "$PORT" \
   --max-sessions "${TRAFFIC_BENCH_CHALLENGE_MAX_SESSIONS:-4}" \
-  --fps "${TRAFFIC_BENCH_CHALLENGE_FPS:-8}" \
-  --frame-px "${TRAFFIC_BENCH_CHALLENGE_FRAME_PX:-560}" \
-  --jpeg-quality "${TRAFFIC_BENCH_CHALLENGE_JPEG_QUALITY:-58}" \
+  --fps "${TRAFFIC_BENCH_CHALLENGE_FPS:-6}" \
+  --frame-px "${TRAFFIC_BENCH_CHALLENGE_FRAME_PX:-400}" \
+  --jpeg-quality "${TRAFFIC_BENCH_CHALLENGE_JPEG_QUALITY:-40}" \
   --allowed-origin https://emb-ai.github.io \
   "${EXTRA_ARGS[@]}" \
   >>"$SERVER_LOG" 2>&1 &

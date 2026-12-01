@@ -533,6 +533,14 @@ class ChallengeSession(DemoSession):
             telemetry["finished"] = False
         return telemetry
 
+    def release_stale_controls(self) -> None:
+        # A held pedal is resent several times a second. On a slow tunnel those
+        # packets can arrive more than 0.6s apart, which was releasing the gas
+        # while the player was still holding the button.
+        if time.monotonic() - self.last_control_at > 1.5:
+            for key in ("left", "right", "up", "down"):
+                self.controls[key] = False
+
     def render_jpeg(self) -> bytes:
         from metadrive.type import MetaDriveType
 
@@ -549,9 +557,12 @@ class ChallengeSession(DemoSession):
         try:
             frame = self.base_env.render(
                 mode="top_down",
-                film_size=(2400, 2400),
-                scaling=16.0,
+                # 1200px at 8 px/m covers the same 150m of map as 2400px at 16,
+                # and copying that film every frame was what made the car lag.
+                film_size=(1200, 1200),
+                scaling=8.0,
                 screen_size=self.screen_size,
+                num_stack=2,
                 semantic_map=True,
                 semantic_broken_line=True,
                 draw_target_vehicle_trajectory=False,
@@ -564,7 +575,7 @@ class ChallengeSession(DemoSession):
             MetaDriveType.is_broken_line = original_is_broken
         output = io.BytesIO()
         Image.fromarray(np.asarray(frame, dtype=np.uint8), mode="RGB").save(
-            output, format="JPEG", quality=self.jpeg_quality, subsampling=0
+            output, format="JPEG", quality=self.jpeg_quality, optimize=False
         )
         return output.getvalue()
 
@@ -1280,9 +1291,56 @@ class ChallengeServer:
         worker_read: asyncio.Task | None = None
         recorded_episodes: set[int] = set()
         frames_started = False
+        pending_telemetry: dict[str, Any] | None = None
+        pending_frame: bytes | None = None
+        urgent: asyncio.Queue = asyncio.Queue()
+        wake = asyncio.Event()
+        writer: asyncio.Task | None = None
         try:
             await ws.prepare(request)
-            await ws.send_json(
+
+            async def socket_writer() -> None:
+                nonlocal pending_telemetry, pending_frame
+                while not ws.closed:
+                    await wake.wait()
+                    wake.clear()
+                    while True:
+                        try:
+                            message = urgent.get_nowait()
+                        except asyncio.QueueEmpty:
+                            break
+                        await ws.send_json(message)
+                        if ws.closed:
+                            return
+                    if pending_telemetry is not None:
+                        message = pending_telemetry
+                        pending_telemetry = None
+                        await ws.send_json(message)
+                        if ws.closed:
+                            return
+                    if pending_frame is not None:
+                        frame = pending_frame
+                        pending_frame = None
+                        await ws.send_bytes(frame)
+                        if ws.closed:
+                            return
+                    if (
+                        pending_telemetry is not None
+                        or pending_frame is not None
+                        or not urgent.empty()
+                    ):
+                        wake.set()
+
+            def publish(message: dict[str, Any], *, droppable: bool = False) -> None:
+                nonlocal pending_telemetry
+                if droppable:
+                    pending_telemetry = message
+                else:
+                    urgent.put_nowait(message)
+                wake.set()
+
+            writer = asyncio.create_task(socket_writer())
+            publish(
                 {
                     "type": "booting",
                     "message": "Симулятор запускается. Обычно это до минуты.",
@@ -1336,7 +1394,7 @@ class ChallengeServer:
                     if not done:
                         now = time.monotonic()
                         if now >= boot_deadline:
-                            await ws.send_json(
+                            publish(
                                 {
                                     "type": "error",
                                     "code": "boot_timeout",
@@ -1346,9 +1404,10 @@ class ChallengeServer:
                                     ),
                                 }
                             )
+                            await asyncio.sleep(0.2)
                             await ws.close()
                             break
-                        await ws.send_json({"type": "booting"})
+                        publish({"type": "booting"})
                         next_boot_ping = now + 3
                         continue
                 if receiver in done:
@@ -1357,7 +1416,7 @@ class ChallengeServer:
                     packet_type, payload = worker_read.result()
                 except (BrokenPipeError, ConnectionResetError, EOFError, OSError):
                     if not ws.closed:
-                        await ws.send_json(
+                        publish(
                             {
                                 "type": "error",
                                 "code": "worker_stopped",
@@ -1369,9 +1428,14 @@ class ChallengeServer:
                 frames_started = True
 
                 if packet_type == "frame":
-                    await ws.send_bytes(payload)
+                    pending_frame = payload
+                    wake.set()
                     continue
-                await ws.send_json(payload)
+                if payload.get("type") == "telemetry":
+                    pending_telemetry = payload
+                    wake.set()
+                else:
+                    publish(payload)
                 episode = payload.get("episode")
                 if (
                     payload.get("type") == "telemetry"
@@ -1382,7 +1446,7 @@ class ChallengeServer:
                     record = self._record(name, scenario, payload)
                     print(f"[challenge] result {json.dumps(record, ensure_ascii=False)}")
                     info = SIGN_INFO[scenario_id]
-                    await ws.send_json(
+                    publish(
                         {
                             "type": "result",
                             "record": record,
@@ -1399,7 +1463,7 @@ class ChallengeServer:
         except (ConnectionResetError, asyncio.CancelledError):
             pass
         finally:
-            for task in (receiver, worker_read):
+            for task in (writer, receiver, worker_read):
                 if task is not None:
                     task.cancel()
                     with contextlib.suppress(asyncio.CancelledError, Exception):
