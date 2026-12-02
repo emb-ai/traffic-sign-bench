@@ -74,6 +74,9 @@
   const nameConfirm = $("#name-confirm");
   const hudName = $("#hud-name");
   const hudStatus = $("#hud-status");
+  const boot = $("#boot");
+  const bootRing = $("#boot-ring");
+  const bootPct = $("#boot-pct");
   const hudSpeed = $("#hud-speed");
   const hudTime = $("#hud-time");
   const terminateBtn = $("#terminate-btn");
@@ -123,6 +126,8 @@
   let crashSceneDone = false;
   let raidTimer = 0;
   let wastedTimer = 0;
+  let bootTimer = 0;
+  let bootFloor = 0;
   const bustTimers = [];
   const audio = {
     theme: new Audio(),
@@ -497,8 +502,47 @@
     viewDrive.classList.remove("is-bust");
   }
 
+  function stopBoot(done = false) {
+    clearTimeout(bootTimer);
+    bootTimer = 0;
+    if (!done) {
+      boot.hidden = true;
+      bootFloor = 0;
+      return;
+    }
+    bootFloor = 100;
+    paintBoot(100);
+    bootTimer = setTimeout(() => {
+      boot.hidden = true;
+      bootFloor = 0;
+      bootTimer = 0;
+    }, 320);
+  }
+
+  function paintBoot(pct) {
+    const shown = Math.max(bootFloor, Math.min(100, Math.round(pct)));
+    boot.hidden = false;
+    bootRing.style.setProperty("--p", String(shown));
+    bootPct.textContent = `${shown}%`;
+    hudStatus.textContent = `Запуск симулятора · ${shown}%`;
+  }
+
+  function startBoot() {
+    clearTimeout(bootTimer);
+    const started = Date.now();
+    bootFloor = 6;
+    const tick = () => {
+      const elapsed = Date.now() - started;
+      const eased = 8 + Math.round(78 * (1 - Math.exp(-elapsed / 22000)));
+      paintBoot(Math.min(88, eased));
+      bootTimer = setTimeout(tick, 200);
+    };
+    tick();
+  }
+
   function showBrief(titleHtml = null, text = null, button = "Начать") {
     const taskMode = titleHtml == null;
+    stopBoot(false);
     resetBust();
     applySignChrome();
     setDrivingControls(false);
@@ -817,8 +861,8 @@
   }
 
   function connect() {
-    hudStatus.textContent = "Симулятор запускается…";
-    paintPlaceholder("Запуск…");
+    paintPlaceholder();
+    startBoot();
     const ws = new WebSocket(wsUrl());
     ws.binaryType = "blob";
     socket = ws;
@@ -864,6 +908,7 @@
     ws.addEventListener("open", sendControls);
     ws.addEventListener("message", (event) => {
       if (event.data instanceof Blob) {
+        if (!sawFrame) stopBoot(true);
         sawFrame = true;
         armStall();
         if (!freezeFrames) drawFrame(event.data);
@@ -879,10 +924,11 @@
       if (data.type === "tick" || (data.type === "booting" && sawFrame)) {
         return;
       } else if (data.type === "booting") {
-        hudStatus.textContent = data.message || "Симулятор запускается. Обычно это до минуты.";
+        bootFloor = Math.max(bootFloor, 18);
         return;
       } else if (data.type === "ready") {
-        hudStatus.innerHTML = ROUTE_HINT_HTML;
+        bootFloor = Math.max(bootFloor, 92);
+        paintBoot(92);
       } else if (data.type === "telemetry") {
         onTelemetry(data);
       } else if (data.type === "result") {
@@ -897,6 +943,7 @@
     ws.addEventListener("close", () => {
       clearTimeout(stallTimer);
       clearTimeout(quietTimer);
+      if (!sawFrame) stopBoot(false);
       if (socket !== ws) return;
       socket = null;
       releaseControls();

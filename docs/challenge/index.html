@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>TrafficSignBench · Знаете ли вы ПДД?</title>
-  <link rel="stylesheet" href="static/style.css?v=9">
+  <link rel="stylesheet" href="static/style.css?v=10">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -70,6 +70,11 @@
 
     <div class="stage">
       <canvas id="sim-canvas" width="720" height="720"></canvas>
+      <div class="boot" id="boot" hidden>
+        <div class="boot__ring" id="boot-ring">
+          <b id="boot-pct">0%</b>
+        </div>
+      </div>
       <button class="steer steer--left" data-control="left" aria-label="Руль влево"><svg><use href="#i-left"/></svg></button>
       <button class="steer steer--right" data-control="right" aria-label="Руль вправо"><svg><use href="#i-right"/></svg></button>
 
@@ -165,6 +170,6 @@
   </section>
 
   <script src="static/backend.js?v=4"></script>
-  <script src="static/app.js?v=10"></script>
+  <script src="static/app.js?v=11"></script>
 </body>
 </html>
