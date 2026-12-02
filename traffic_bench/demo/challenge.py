@@ -558,12 +558,9 @@ class ChallengeSession(DemoSession):
         try:
             frame = self.base_env.render(
                 mode="top_down",
-                # 1200px at 8 px/m covers the same 150m of map as 2400px at 16,
-                # and copying that film every frame was what made the car lag.
-                film_size=(1200, 1200),
-                scaling=8.0,
+                film_size=(2400, 2400),
+                scaling=16.0,
                 screen_size=self.screen_size,
-                num_stack=2,
                 semantic_map=True,
                 semantic_broken_line=True,
                 draw_target_vehicle_trajectory=False,
@@ -576,7 +573,7 @@ class ChallengeSession(DemoSession):
             MetaDriveType.is_broken_line = original_is_broken
         output = io.BytesIO()
         Image.fromarray(np.asarray(frame, dtype=np.uint8), mode="RGB").save(
-            output, format="JPEG", quality=self.jpeg_quality, optimize=False
+            output, format="JPEG", quality=self.jpeg_quality, subsampling=0
         )
         return output.getvalue()
 

@@ -54,14 +54,16 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 echo "[challenge] starting server on 0.0.0.0:${PORT}"
-# Fewer, smaller frames so one quick tunnel can keep up. Extra args still win.
+# Sharp frames again: 720px matches the phone canvas, JPEG 80 keeps the road
+# lines. The server still sends only the newest frame, so a slow link drops
+# pictures instead of freezing the pedals. Extra args still win.
 python -u -m traffic_bench.demo.challenge \
   --host 0.0.0.0 \
   --port "$PORT" \
   --max-sessions "${TRAFFIC_BENCH_CHALLENGE_MAX_SESSIONS:-4}" \
-  --fps "${TRAFFIC_BENCH_CHALLENGE_FPS:-6}" \
-  --frame-px "${TRAFFIC_BENCH_CHALLENGE_FRAME_PX:-400}" \
-  --jpeg-quality "${TRAFFIC_BENCH_CHALLENGE_JPEG_QUALITY:-40}" \
+  --fps "${TRAFFIC_BENCH_CHALLENGE_FPS:-8}" \
+  --frame-px "${TRAFFIC_BENCH_CHALLENGE_FRAME_PX:-720}" \
+  --jpeg-quality "${TRAFFIC_BENCH_CHALLENGE_JPEG_QUALITY:-80}" \
   --allowed-origin https://emb-ai.github.io \
   "${EXTRA_ARGS[@]}" \
   >>"$SERVER_LOG" 2>&1 &
