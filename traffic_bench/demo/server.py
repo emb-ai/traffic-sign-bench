@@ -185,8 +185,8 @@ SCENARIO_SPECS = (
         row_overrides=(
             ("pdd_code", "4.6"), ("sign_code", "4.6"),
             ("sign_type", "speed"), ("place_speed_sign", True),
-            # Phone-friendly floor: start slow, accelerate to ≥30 km/h in zone.
-            ("v_target_kmh", 30.0), ("sign_s", 170.0),
+            # Phone-friendly floor: start slow, accelerate to ≥50 km/h in zone.
+            ("v_target_kmh", 50.0), ("sign_s", 170.0),
             ("spawn_distance_before_end", 70.0),
             ("spawn_velocity_ms", 3.0), ("auxiliary_agent", False),
             ("traffic_density", 0.0),
@@ -206,7 +206,9 @@ SCENARIO_SPECS = (
             ("sign_type", "right_turn"), ("sign_family", "maneuver"),
             ("spawn_lane_num", 1),
             ("spawn_distance_before_end", 55.0),
-            ("destination_max_along_m", 60.0),
+            # 60 m down the exit sat outside the follow camera. 20 m is on the
+            # road just after the right turn.
+            ("destination_max_along_m", 20.0),
             ("auxiliary_agent", False),
             ("traffic_density", 0.0),
             ("show_npc_vehicles", False),
@@ -218,9 +220,12 @@ SCENARIOS_BY_ID = {scenario.id: scenario for scenario in SCENARIO_SPECS}
 FILM_HALF_M = 18.0
 CROSSWALK_APPROACH_M = 14.0
 # Finish markers measured ahead of the demo ego spawn (segment scenarios).
-CROSSWALK_DEST_AHEAD_M = 40.0
+CROSSWALK_DEST_AHEAD_M = 50.0  # +10 m past the previous demo finish
 DETOUR_DEST_AHEAD_M = 65.0  # +10 m past the previous demo finish
 SPEED_DEST_AHEAD_M = 60.0
+# Far enough past the 4.6 plate that a second under the limit is counted
+# before the finish. The shared 60 m mark ended the zone too early.
+MIN_SPEED_DEST_AHEAD_M = 80.0
 # Detour checker normally starts ~15 m before cones; demo only fails on contact.
 DETOUR_CONTACT_ZONE_M = 2.5
 # Same-edge demos need the along-cap arrive check (MetaDrive route is degenerate).
@@ -337,7 +342,10 @@ class DemoSession:
                 self._soften_detour_approach_rule()
                 # After signs exist so we can park the finish past the cones.
                 self._set_destination_ahead_of_ego(DETOUR_DEST_AHEAD_M)
-            elif self.scenario.id in {"speed_limit", "min_speed"}:
+            elif self.scenario.id == "min_speed":
+                self._set_destination_ahead_of_ego(MIN_SPEED_DEST_AHEAD_M)
+                self._extend_min_speed_zone()
+            elif self.scenario.id == "speed_limit":
                 self._set_destination_ahead_of_ego(SPEED_DEST_AHEAD_M)
             elif self.scenario.id == "right_turn":
                 self._install_right_turn_rule()
@@ -422,6 +430,28 @@ class DemoSession:
             f"on {lane_index} (len={lane_len:.1f}m)"
         )
 
+    def _extend_min_speed_zone(self) -> None:
+        """Count a slow drive from the plate itself, not 10 m after it.
+
+        The shared checker opens the zone 10 m past the sign and needs about
+        a second under the limit. The old demo finish landed inside that gap,
+        so creeping past the 50 sign never became a violation.
+        """
+        manager = getattr(self.base_env.engine, "traffic_sign_manager", None)
+        if manager is None:
+            return
+        for sign in getattr(manager, "signs", []) or []:
+            if type(sign).__name__ != "MinimumSpeedLimitSign":
+                continue
+            lane = getattr(sign, "lane", None)
+            if lane is None:
+                continue
+            start = float(sign.placement_long)
+            end = float(lane.length)
+            sign.zone_start = start
+            sign.zone_end = end
+            sign.zone_length = max(0.0, end - start)
+
     def _soften_detour_approach_rule(self) -> None:
         """Only treat driving into the cone cluster as a detour violation."""
         manager = getattr(self.base_env.engine, "traffic_sign_manager", None)
@@ -488,7 +518,7 @@ class DemoSession:
             return
         ego_along = max(5.0, zebra_s - CROSSWALK_APPROACH_M)
         self.row["spawn_distance_before_end"] = max(5.0, edge_len - ego_along)
-        # Red finish marker ~40 m ahead of the demo spawn.
+        # Red finish marker ahead of the demo spawn, past the zebra.
         dest_cap = min(edge_len - 2.0, ego_along + CROSSWALK_DEST_AHEAD_M)
         self.row["destination_max_along_m"] = dest_cap
 
@@ -773,7 +803,7 @@ class DemoSession:
         elif self.scenario.id == "speed_limit":
             progress = "Brake to 20 km/h before entering the zone"
         elif self.scenario.id == "min_speed":
-            progress = "Keep at least 30 km/h in the minimum-speed zone"
+            progress = "Keep at least 50 km/h in the minimum-speed zone"
         elif self.scenario.id == "right_turn":
             progress = "Change to the rightmost lane, then turn right"
         elif self.scenario.id == "detour":

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from traffic_bench.eval.engine.map.junction_sign_placement import resolve_layout_lane
 from traffic_bench.eval.engine.map.sumo_metadrive_along import (
     remap_sumo_along_to_metadrive,
     row_sumo_edge_length_m,
 )
 from traffic_bench.signs.speed.end_of_zone import EndOfSpeedLimitSign, EndOfZoneSpeedLimitSign
+from traffic_bench.signs.base import ICONS_DIR
 from traffic_bench.signs.speed.min_speed import MinimumSpeedLimitSign
 from traffic_bench.signs.speed.residential import (
     EndOfResidentialZoneSign,
@@ -88,6 +91,9 @@ def place_speed_signs(env, row: dict, show_model: bool = True) -> bool:
             start_kwargs["longitudinal_offset"] = placement_long - md_len
             if v_target > 0:
                 start_kwargs["min_speed_override"] = v_target
+                icon_name = f"min_speed_{int(round(v_target))}.png"
+                if Path(ICONS_DIR, icon_name).is_file():
+                    start_kwargs["icon_path"] = icon_name
 
         start_sign = sign_mgr.add_sign(start_cls, **start_kwargs)
         if start_sign is None:

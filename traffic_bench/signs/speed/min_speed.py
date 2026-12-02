@@ -108,7 +108,7 @@ class MinimumSpeedLimit40(MinimumSpeedLimitSign):
 
 class MinimumSpeedLimit50(MinimumSpeedLimitSign):
     def __init__(self, lane, zone_length=None, **kwargs):
-        super().__init__(lane, min_speed=50, icon_path="min_speed.png",
+        super().__init__(lane, min_speed=50, icon_path="min_speed_50.png",
                          zone_length=zone_length, **kwargs)
 
 class MinimumSpeedLimit60(MinimumSpeedLimitSign):

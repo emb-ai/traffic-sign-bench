@@ -5,7 +5,7 @@
   const SIGN_ICONS = {
     "2.4": "static/img/2.4.png",
     "5.19": "static/img/5.19.png",
-    "4.6": "static/img/4.6.png",
+    "4.6": "static/img/min_speed_50.png",
     "5.15.1": "static/img/5.15.1.jpg",
     "8.5": "static/img/5.15.1.jpg",
   };
