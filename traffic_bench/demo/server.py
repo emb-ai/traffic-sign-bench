@@ -484,6 +484,53 @@ class DemoSession:
         manager.signs.clear()
         manager.rules.clear()
         manager.add_rule(ExtremeRightTurnRule())
+        self._center_right_turn_guide()
+
+    def _center_right_turn_guide(self) -> None:
+        """Draw the green route down the inner lane, between its lines.
+
+        The legal route is the rightmost lane, and painting that lane tells
+        the player the answer. The guide instead follows the center of the
+        lane the car starts in, then joins the turn at the junction.
+        """
+        vehicle = self.base_env.vehicle
+        nav = getattr(vehicle, "navigation", None)
+        if nav is None:
+            return
+        checkpoints = [str(item) for item in (getattr(nav, "checkpoints", None) or [])]
+        approach = None
+        nxt = None
+        for lane_id in checkpoints:
+            if ":" in lane_id or lane_id.startswith("junction"):
+                nxt = lane_id
+                break
+            approach = lane_id
+        if not approach or not approach.endswith("_0"):
+            return
+        edge = approach.rsplit("_", 1)[0]
+        inner_id = f"{edge}_1"
+        try:
+            rn = vehicle.engine.current_map.road_network
+            outer = rn.get_lane(approach)
+            inner = rn.get_lane(inner_id)
+            sample = min(float(outer.length), float(inner.length)) * 0.5
+            outer_xy = outer.position(sample, 0.0)
+            inner_xy = inner.position(sample, 0.0)
+        except Exception:
+            return
+        connect = None
+        if nxt:
+            try:
+                start = rn.get_lane(nxt).position(0.0, 0.0)
+                connect = (float(start[0]), float(start[1]))
+            except Exception:
+                connect = None
+        nav._demo_draw_shift = {
+            "lane_id": approach,
+            "dx": float(inner_xy[0] - outer_xy[0]),
+            "dy": float(inner_xy[1] - outer_xy[1]),
+            "connect": connect,
+        }
 
     def _prime_extra_crosswalk_pedestrians(self) -> None:
         """Schedule a few more walkers so the crossing reads clearly at start."""

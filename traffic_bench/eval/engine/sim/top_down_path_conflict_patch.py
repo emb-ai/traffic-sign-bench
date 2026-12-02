@@ -312,6 +312,55 @@ def _dest_along_for_agent(agent):
     return None
 
 
+def _shift_polyline(polyline, dx: float, dy: float, connect):
+    """Move a route onto the neighboring lane center and join the next segment."""
+    pts = [(float(p[0]) + dx, float(p[1]) + dy) for p in polyline]
+    if connect is not None and pts:
+        try:
+            cx, cy = float(connect[0]), float(connect[1])
+        except (TypeError, ValueError, IndexError):
+            return pts
+        lx, ly = pts[-1]
+        if ((cx - lx) ** 2 + (cy - ly) ** 2) ** 0.5 > 0.4:
+            pts.append((cx, cy))
+    return pts
+
+
+def _apply_demo_route_shift(renderer) -> list[tuple[dict, object]]:
+    """Draw the right-turn guide down the inner lane, not the rightmost one.
+
+    The navigation route itself stays on the legal right-turn lane. Only the
+    green polyline is moved, so the picture does not give the lane away.
+    """
+    agent = getattr(renderer, "current_track_agent", None)
+    nav = getattr(agent, "navigation", None) if agent is not None else None
+    spec = getattr(nav, "_demo_draw_shift", None) if nav is not None else None
+    if not isinstance(spec, dict):
+        return []
+    lane_id = spec.get("lane_id")
+    if not lane_id:
+        return []
+    try:
+        dx = float(spec.get("dx") or 0.0)
+        dy = float(spec.get("dy") or 0.0)
+    except (TypeError, ValueError):
+        return []
+    backups: list[tuple[dict, object]] = []
+    for block in getattr(getattr(renderer, "map", None), "blocks", []) or []:
+        map_data = getattr(block, "map_data", None)
+        if not isinstance(map_data, dict):
+            continue
+        lane_info = map_data.get(lane_id)
+        if not isinstance(lane_info, dict):
+            continue
+        polyline = lane_info.get("polyline")
+        if polyline is None or len(polyline) < 2:
+            continue
+        backups.append((lane_info, polyline))
+        lane_info["polyline"] = _shift_polyline(polyline, dx, dy, spec.get("connect"))
+    return backups
+
+
 def _backup_and_truncate_final_route(renderer, along: float) -> list[tuple[dict, object]]:
     """Temporarily truncate the last checkpoint polyline; return restore pairs."""
     agent = getattr(renderer, "current_track_agent", None)
@@ -352,8 +401,13 @@ def apply_top_down_destination_cap_patch() -> None:
         nav = getattr(agent, "navigation", None) if agent is not None else None
         final = getattr(nav, "final_lane", None) if nav is not None else None
         along = _dest_along_for_agent(agent)
+        shifted = _apply_demo_route_shift(self)
         if along is None:
-            return _orig_draw(self, *args, **kwargs)
+            try:
+                return _orig_draw(self, *args, **kwargs)
+            finally:
+                for lane_info, polyline in shifted:
+                    lane_info["polyline"] = polyline
 
         orig_position = None
         if final is not None:
@@ -388,6 +442,8 @@ def apply_top_down_destination_cap_patch() -> None:
             if final is not None and orig_position is not None:
                 final.position = orig_position  # type: ignore[method-assign]
             for lane_info, polyline in backups:
+                lane_info["polyline"] = polyline
+            for lane_info, polyline in shifted:
                 lane_info["polyline"] = polyline
 
     TopDownRenderer._draw = _patched_draw
