@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>TrafficSignBench · Знаете ли вы ПДД?</title>
-  <link rel="stylesheet" href="static/style.css?v=6">
+  <link rel="stylesheet" href="static/style.css?v=7">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -85,7 +85,24 @@
       <div class="raid" id="raid" hidden>
         <img class="raid__car raid__car--left" data-src="static/img/gta/sheriff-car.png" alt="" aria-hidden="true">
         <img class="raid__car raid__car--right" data-src="static/img/gta/sheriff-car.png" alt="" aria-hidden="true">
-        <div class="raid__door" aria-hidden="true"></div>
+        <div class="raid__door" aria-hidden="true">
+          <svg class="raid__door-svg" viewBox="0 0 132 76" aria-hidden="true">
+            <path fill="#ffd84a" stroke="#6a4b09" stroke-width="2.2" stroke-linejoin="round" d="M20 44h96c6 0 10 4 10 8v4c0 4-4 7-9 7H18c-6 0-10-3-10-8v-4c0-4 4-7 12-7z"/>
+            <path fill="#ffe56a" stroke="#6a4b09" stroke-width="2.2" stroke-linejoin="round" d="M40 44V30c1-8 8-14 16-14h34c7 0 13 5 16 14v14"/>
+            <rect x="52" y="22" width="30" height="22" rx="2" fill="#2a2116"/>
+            <g class="raid__door-wing">
+              <rect x="50" y="20" width="34" height="30" rx="3" fill="#ffe56a" stroke="#6a4b09" stroke-width="2"/>
+              <rect x="54" y="23" width="24" height="12" rx="2" fill="#c5ecff" stroke="#6f9aaf" stroke-width="1.2"/>
+              <rect x="72" y="40" width="8" height="2.4" rx="1" fill="#2b2b2b"/>
+            </g>
+            <circle cx="36" cy="62" r="9" fill="#1c1c1c"/>
+            <circle cx="36" cy="62" r="3.4" fill="#dedede"/>
+            <circle cx="100" cy="62" r="9" fill="#1c1c1c"/>
+            <circle cx="100" cy="62" r="3.4" fill="#dedede"/>
+            <rect x="114" y="48" width="8" height="4" rx="1" fill="#fff6c8"/>
+            <rect x="12" y="48" width="6" height="4" rx="1" fill="#d23b3b"/>
+          </svg>
+        </div>
         <img class="raid__cop raid__cop--left" data-src="static/img/gta/policeman-2.png" alt="" aria-hidden="true">
         <img class="raid__cop raid__cop--right" data-src="static/img/gta/policeman-1.png" alt="" aria-hidden="true">
         <img class="raid__driver raid__driver--free" data-src="static/img/gta/driver.png" alt="" aria-hidden="true">
@@ -165,6 +182,6 @@
   </section>
 
   <script src="static/backend.js?v=4"></script>
-  <script src="static/app.js?v=8"></script>
+  <script src="static/app.js?v=9"></script>
 </body>
 </html>
