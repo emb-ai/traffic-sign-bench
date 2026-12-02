@@ -1,8 +1,9 @@
 """Demo-only checker for PDD 8.5 / 8.6 (right turn from the extreme right lane).
 
 No plate is spawned in the world — the challenge UI shows 5.15.1 only as an
-icon. Violation latches when the ego occupies a right-turn junction connector
-after leaving a non-rightmost SUMO approach lane (lane index 0 = rightmost).
+icon. A right turn is legal only after the ego has already travelled in the
+rightmost approach lane (SUMO index 0). Clipping that lane while the car is
+already rotating into the turn does not count.
 """
 
 from __future__ import annotations
@@ -41,18 +42,26 @@ def _edge_key(lane_index: str) -> str | None:
 
 
 class ExtremeRightTurnRule:
-    """Right turn must start from the rightmost approach lane."""
+    """Right turn must be prepared from the rightmost approach lane."""
+
+    # Metres already driven in the rightmost lane before the connector.
+    # A swing that only clips that lane during the turn stays under this.
+    MIN_RIGHT_LANE_M = 12.0
 
     def __init__(self) -> None:
         self._latched = False
         # Last ordinary approach lane before entering the junction.
         self._approach_lane: str | None = None
-        self._from_non_rightmost = False
+        self._edge: str | None = None
+        self._last_along: float | None = None
+        self._right_m = 0.0
 
     def reset(self) -> None:
         self._latched = False
         self._approach_lane = None
-        self._from_non_rightmost = False
+        self._edge = None
+        self._last_along = None
+        self._right_m = 0.0
 
     def check_violation(self, vehicle: Any, for_reward: bool = False) -> bool:
         _ = for_reward
@@ -66,12 +75,12 @@ class ExtremeRightTurnRule:
             return False
 
         if not _is_junction_lane(lane_index):
-            self._approach_lane = lane_index
-            self._from_non_rightmost = self._was_non_rightmost(vehicle, lane_index)
+            self._note_approach(vehicle, lane_index)
             return False
 
-        # Inside the junction / on a connector: only judge right-turn vias.
-        if not self._from_non_rightmost or not self._approach_lane:
+        # Inside the junction: a right-turn connector is legal only when the
+        # rightmost lane was taken in advance.
+        if self._right_m >= self.MIN_RIGHT_LANE_M or not self._approach_lane:
             return False
         if not self._is_right_turn_connector(
             vehicle, self._approach_lane, lane_index
@@ -80,16 +89,41 @@ class ExtremeRightTurnRule:
         self._latched = True
         return True
 
-    def _was_non_rightmost(self, vehicle: Any, approach_lane: str) -> bool:
-        num = _sumo_lane_num(approach_lane)
-        if num is None or num == 0:
-            return False
+    def _note_approach(self, vehicle: Any, lane_index: str) -> None:
+        edge = _edge_key(lane_index)
+        if edge != self._edge:
+            self._edge = edge
+            self._last_along = None
+            self._right_m = 0.0
+        previous = self._approach_lane
+        previous_along = self._last_along
+        self._approach_lane = lane_index
+
+        along = None
+        lane = getattr(vehicle, "lane", None)
         try:
-            rn = vehicle.engine.current_map.road_network
-            peers = rn.get_peer_lanes_from_index(approach_lane) or []
-            return len(peers) > 1
+            along = float(lane.local_coordinates(vehicle.position)[0])
         except Exception:
-            return True
+            along = None
+        delta = 0.0
+        if (
+            lane_index == previous
+            and along is not None
+            and previous_along is not None
+        ):
+            delta = along - previous_along
+            if not (0.0 < delta < 8.0):
+                delta = 0.0
+        if along is not None:
+            self._last_along = along
+
+        num = _sumo_lane_num(lane_index)
+        if num is None:
+            return
+        if num == 0:
+            self._right_m += delta
+        elif delta > 0.5:
+            self._right_m = 0.0
 
     def _is_right_turn_connector(
         self, vehicle: Any, approach_lane: str, junction_lane: str
