@@ -223,22 +223,24 @@ p { margin: 0 0 .6rem; line-height: 1.45; }
 .raid__cop--left { z-index: 5; }
 .raid__cop--right { z-index: 4; }
 .raid__door {
-  left: calc(50% - 68px); top: calc(50% + 4px);
-  width: 128px; height: 74px; z-index: 2;
+  left: calc(50% - 13px); top: calc(50% - 4px);
+  width: 3px; height: 26px; z-index: 4;
+  background: #ffe56a;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #6a4b09;
+  transform-origin: 50% 0;
+  filter: none;
 }
-.raid__door-svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.raid__door-wing { transform-box: fill-box; transform-origin: 0% 58%; }
 .raid.is-play .raid__car,
 .raid.is-play .raid__cop,
 .raid.is-play .raid__driver,
-.raid.is-play .raid__door,
-.raid.is-play .raid__door-wing {
+.raid.is-play .raid__door {
   animation-duration: 9.2s;
   animation-timing-function: linear;
   animation-fill-mode: forwards;
 }
 .raid.is-play .raid__bubble {
-  animation-duration: 14s;
+  animation-duration: 11.8s;
   animation-timing-function: linear;
   animation-fill-mode: forwards;
 }
@@ -249,7 +251,6 @@ p { margin: 0 0 .6rem; line-height: 1.45; }
 .raid.is-play .raid__driver--free { animation-name: raid-driver-free; }
 .raid.is-play .raid__driver--cuffed { animation-name: raid-driver-cuffed; }
 .raid.is-play .raid__door { animation-name: raid-door; }
-.raid.is-play .raid__door-wing { animation-name: raid-door-wing; }
 @keyframes raid-car-left {
   0% { opacity: 0; transform: translateX(-130%); }
   8% { opacity: 1; transform: translateX(-70%); }
@@ -275,12 +276,9 @@ p { margin: 0 0 .6rem; line-height: 1.45; }
   56%, 100% { opacity: 1; left: calc(50% + 52px); top: calc(50% - 40px); transform: translate(-50%, 0) rotate(0deg); }
 }
 @keyframes raid-door {
-  0%, 32% { opacity: 0; }
-  38%, 100% { opacity: 1; }
-}
-@keyframes raid-door-wing {
-  0%, 40% { transform: rotate(0deg); }
-  52%, 100% { transform: rotate(-62deg); }
+  0%, 32% { opacity: 0; transform: rotate(0deg); }
+  38% { opacity: 1; transform: rotate(0deg); }
+  50%, 100% { opacity: 1; transform: rotate(-62deg); }
 }
 @keyframes raid-driver-free {
   0%, 48% {
@@ -332,8 +330,8 @@ p { margin: 0 0 .6rem; line-height: 1.45; }
 }
 .raid.is-play .raid__bubble { animation-name: raid-bubble; }
 @keyframes raid-bubble {
-  0%, 58% { opacity: 0; transform: translate(-58%, -104%) scale(.92); }
-  64%, 100% { opacity: 1; transform: translate(-58%, -112%) scale(1); }
+  0%, 72% { opacity: 0; transform: translate(-58%, -104%) scale(.92); }
+  78%, 100% { opacity: 1; transform: translate(-58%, -112%) scale(1); }
 }
 .stage.is-raid #sim-canvas { filter: saturate(.55) brightness(.9); }
 
