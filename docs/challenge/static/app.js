@@ -737,7 +737,7 @@
     raid.classList.add("is-play");
     hudStatus.textContent = "ДТП";
     clearTimeout(raidTimer);
-    raidTimer = setTimeout(finishRaidWithWasted, 7200);
+    raidTimer = setTimeout(finishRaidWithWasted, 9200);
   }
 
   function handleResult(payload) {

@@ -211,71 +211,126 @@ p { margin: 0 0 .6rem; line-height: 1.45; }
 .raid {
   position: absolute; inset: 0; z-index: 7; pointer-events: none; overflow: hidden;
 }
-.raid__car, .raid__cop, .raid__driver {
+.raid__car, .raid__cop, .raid__driver, .raid__door {
   position: absolute; opacity: 0; display: block;
   filter: drop-shadow(0 8px 10px rgba(0,0,0,.35));
 }
-.raid__car { width: clamp(118px, 20vmin, 176px); height: auto; }
+.raid__car { width: clamp(108px, 18vmin, 160px); height: auto; z-index: 1; }
+.raid__car--left { left: auto; right: calc(50% + 14px); top: calc(50% - 86px); }
+.raid__car--right { left: calc(50% + 16px); top: calc(50% - 6px); }
 .raid__cop, .raid__driver { width: auto; height: clamp(86px, 15vmin, 124px); }
-.raid__driver { z-index: 2; }
-.raid.is-play .raid__car--left { animation: raid-car-left 7.2s linear forwards; }
-.raid.is-play .raid__car--right { animation: raid-car-right 7.2s linear forwards; }
-.raid.is-play .raid__cop--left { animation: raid-cop-left 7.2s linear forwards; z-index: 3; }
-.raid.is-play .raid__cop--right { animation: raid-cop-right 7.2s linear forwards; }
-.raid.is-play .raid__driver--free { animation: raid-driver-free 7.2s linear forwards; }
-.raid.is-play .raid__driver--cuffed { animation: raid-driver-cuffed 7.2s linear forwards; }
+.raid__driver { z-index: 3; }
+.raid__cop--left { z-index: 5; }
+.raid__cop--right { z-index: 4; }
+.raid__door {
+  left: calc(50% - 34px); top: calc(50% - 22px);
+  width: 26px; height: 64px; z-index: 2;
+  border-radius: 3px 8px 6px 3px;
+  border: 2px solid #7a5a0c;
+  background:
+    linear-gradient(#b9e4fb, #eef8ff) top 5px right 3px / 14px 18px no-repeat,
+    linear-gradient(#ffe56a, #e2a30f);
+  box-shadow: inset -3px 0 0 rgba(120, 80, 0, .25), 0 6px 10px rgba(0,0,0,.25);
+  transform-origin: 50% 5px;
+  filter: none;
+}
+.raid.is-play .raid__car,
+.raid.is-play .raid__cop,
+.raid.is-play .raid__driver,
+.raid.is-play .raid__door,
+.raid.is-play .raid__bubble {
+  animation-duration: 9.2s;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+.raid.is-play .raid__car--left { animation-name: raid-car-left; }
+.raid.is-play .raid__car--right { animation-name: raid-car-right; }
+.raid.is-play .raid__cop--left { animation-name: raid-cop-left; }
+.raid.is-play .raid__cop--right { animation-name: raid-cop-right; }
+.raid.is-play .raid__driver--free { animation-name: raid-driver-free; }
+.raid.is-play .raid__driver--cuffed { animation-name: raid-driver-cuffed; }
+.raid.is-play .raid__door { animation-name: raid-door; }
 @keyframes raid-car-left {
-  0% { opacity: 0; left: -42%; top: 8%; transform: none; }
-  8% { opacity: 1; }
-  30%, 100% { opacity: 1; left: 1%; top: 8%; transform: none; }
+  0% { opacity: 0; transform: translateX(-130%); }
+  8% { opacity: 1; transform: translateX(-70%); }
+  24%, 100% { opacity: 1; transform: translateX(0); }
 }
 @keyframes raid-car-right {
-  0% { opacity: 0; left: 108%; top: 62%; transform: scaleX(-1); }
-  8% { opacity: 1; }
-  30%, 100% { opacity: 1; left: 60%; top: 62%; transform: scaleX(-1); }
+  0% { opacity: 0; transform: translateX(150%) scaleX(-1); }
+  8% { opacity: 1; transform: translateX(80%) scaleX(-1); }
+  24%, 100% { opacity: 1; transform: translateX(0) scaleX(-1); }
 }
 @keyframes raid-cop-left {
-  0%, 30% { opacity: 0; left: 14%; top: 20%; transform: translate(-50%, 0) rotate(0deg); }
-  38% { opacity: 1; left: 18%; top: 28%; transform: translate(-50%, 0) rotate(0deg); }
-  58% { opacity: 1; left: 48%; top: 46%; transform: translate(-50%, 0) rotate(0deg); }
-  70% { opacity: 1; left: 44%; top: 45%; transform: translate(-50%, 0) rotate(-14deg); }
-  100% { opacity: 1; left: 39%; top: 44%; transform: translate(-50%, 0) rotate(-8deg); }
+  0%, 22% { opacity: 0; left: calc(50% - 108px); top: calc(50% - 72px); transform: translate(-50%, 0) rotate(0deg); }
+  32% { opacity: 1; left: calc(50% - 92px); top: calc(50% - 52px); transform: translate(-50%, 0) rotate(0deg); }
+  46% { opacity: 1; left: calc(50% - 62px); top: calc(50% - 24px); transform: translate(-50%, 0) rotate(8deg); }
+  64% { opacity: 1; left: calc(50% - 62px); top: calc(50% - 18px); transform: translate(-50%, 0) rotate(0deg); }
+  78% { opacity: 1; left: calc(50% - 4px); top: calc(50% - 28px); transform: translate(-88%, 0) rotate(0deg); }
+  88%, 100% { opacity: 1; left: calc(50% + 4px); top: calc(50% - 32px); transform: translate(-104%, 0) rotate(-16deg); }
 }
 @keyframes raid-cop-right {
-  0%, 30% { opacity: 0; left: 74%; top: 60%; transform: translate(-50%, 0); }
-  38% { opacity: 1; left: 68%; top: 54%; transform: translate(-50%, 0); }
-  62%, 100% { opacity: 1; left: 58%; top: 48%; transform: translate(-50%, 0); }
+  0%, 22% { opacity: 0; left: calc(50% + 78px); top: calc(50% + 10px); transform: translate(-50%, 0) rotate(0deg); }
+  32% { opacity: 1; left: calc(50% + 68px); top: calc(50% - 16px); transform: translate(-50%, 0) rotate(0deg); }
+  44% { opacity: 1; left: calc(50% + 26px); top: calc(50% - 24px); transform: translate(-50%, 0) rotate(-8deg); }
+  56%, 100% { opacity: 1; left: calc(50% + 52px); top: calc(50% - 40px); transform: translate(-50%, 0) rotate(0deg); }
+}
+@keyframes raid-door {
+  0%, 32% { opacity: 0; transform: rotate(0deg); }
+  38% { opacity: 1; transform: rotate(0deg); }
+  50%, 100% { opacity: 1; transform: rotate(-72deg); }
 }
 @keyframes raid-driver-free {
-  0%, 52% { opacity: 1; left: 50%; top: 48%; transform: translate(-50%, -50%) rotate(0deg); }
-  62% { opacity: 0; left: 48%; top: 47%; transform: translate(-50%, -50%) rotate(8deg); }
-  100% { opacity: 0; left: 43%; top: 46%; transform: translate(-50%, -50%) rotate(8deg); }
+  0%, 48% {
+    opacity: 0; left: calc(50% - 4px); top: calc(50% + 6px);
+    clip-path: inset(78% 0 0 0);
+    transform: translate(-50%, 10%) scale(.62);
+  }
+  56% {
+    opacity: 1; left: calc(50% - 6px); top: calc(50% - 8px);
+    clip-path: inset(42% 0 0 0);
+    transform: translate(-50%, -4%) scale(.84);
+  }
+  66%, 80% {
+    opacity: 1; left: calc(50% - 8px); top: calc(50% - 22px);
+    clip-path: inset(0 0 0 0);
+    transform: translate(-50%, -8%) scale(1);
+  }
+  88%, 100% {
+    opacity: 0; left: calc(50% - 8px); top: calc(50% - 22px);
+    clip-path: inset(0 0 0 0);
+    transform: translate(-50%, -8%) scale(1);
+  }
 }
 @keyframes raid-driver-cuffed {
-  0%, 52% { opacity: 0; left: 50%; top: 48%; transform: translate(-50%, -50%); }
-  64% { opacity: 1; left: 47%; top: 47%; transform: translate(-50%, -50%); }
-  100% { opacity: 1; left: 43%; top: 46%; transform: translate(-50%, -50%); }
+  0%, 82% {
+    opacity: 0; left: calc(50% - 8px); top: calc(50% - 22px);
+    transform: translate(-50%, -8%) scale(1);
+  }
+  90%, 100% {
+    opacity: 1; left: calc(50% - 8px); top: calc(50% - 22px);
+    transform: translate(-50%, -8%) scale(1);
+  }
 }
 .raid__bubble {
-  position: absolute; left: 58%; top: 34%;
-  width: max-content; max-width: min(230px, 54%);
+  position: absolute; left: calc(50% + 52px); top: calc(50% - 40px);
+  width: max-content; max-width: min(210px, 46%);
   margin: 0; padding: .55rem .7rem; border-radius: 14px;
   background: #fff; border: 1px solid var(--line);
   box-shadow: 0 12px 30px rgba(0,0,0,.16);
   color: var(--text); font-size: .86rem; font-weight: 700; line-height: 1.35;
-  transform: translate(-42%, -125%) scale(.96); opacity: 0;
-  pointer-events: none; z-index: 4;
+  transform: translate(-58%, -104%) scale(.96); opacity: 0;
+  pointer-events: none; z-index: 6;
 }
 .raid__bubble::after {
-  content: ""; position: absolute; left: 62%; bottom: -6px;
+  content: ""; position: absolute; left: 78%; bottom: -6px;
   width: 12px; height: 12px; background: #fff;
   border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
   transform: rotate(45deg);
 }
-.raid.is-play .raid__bubble { animation: raid-bubble 7.2s linear forwards; }
+.raid.is-play .raid__bubble { animation-name: raid-bubble; }
 @keyframes raid-bubble {
-  0%, 74% { opacity: 0; transform: translate(-42%, -125%) scale(.96); }
-  82%, 100% { opacity: 1; transform: translate(-42%, -136%) scale(1); }
+  0%, 86% { opacity: 0; transform: translate(-58%, -104%) scale(.92); }
+  94%, 100% { opacity: 1; transform: translate(-58%, -112%) scale(1); }
 }
 .stage.is-raid #sim-canvas { filter: saturate(.55) brightness(.9); }
 
