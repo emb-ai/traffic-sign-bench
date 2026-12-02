@@ -312,52 +312,73 @@ def _dest_along_for_agent(agent):
     return None
 
 
-def _shift_polyline(polyline, dx: float, dy: float, connect):
-    """Move a route onto the neighboring lane center and join the next segment."""
-    pts = [(float(p[0]) + dx, float(p[1]) + dy) for p in polyline]
-    if connect is not None and pts:
-        try:
-            cx, cy = float(connect[0]), float(connect[1])
-        except (TypeError, ValueError, IndexError):
-            return pts
-        lx, ly = pts[-1]
-        if ((cx - lx) ** 2 + (cy - ly) ** 2) ** 0.5 > 0.4:
-            pts.append((cx, cy))
-    return pts
+def _marking_polyline(lane, lateral: float, source):
+    """Sample a lane half a width off its center, on the line between lanes."""
+    try:
+        length = float(getattr(lane, "length", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        return None
+    if length <= 0.5:
+        return None
+    count = max(len(source) if source is not None else 0, int(length / 1.5) + 1, 2)
+    points = []
+    last_s = max(0.0, length - 1e-3)
+    for index in range(count):
+        along = 0.0 if count == 1 else min(length * index / (count - 1), last_s)
+        point = lane.position(along, lateral)
+        points.append((float(point[0]), float(point[1])))
+    return points
 
 
 def _apply_demo_route_shift(renderer) -> list[tuple[dict, object]]:
-    """Draw the right-turn guide down the inner lane, not the rightmost one.
+    """Draw the right-turn guide on the lane marking, not in either lane.
 
     The navigation route itself stays on the legal right-turn lane. Only the
-    green polyline is moved, so the picture does not give the lane away.
+    green polyline moves, by half a lane toward the inner lane, on every
+    checkpoint so the line does not jump across at the junction.
     """
     agent = getattr(renderer, "current_track_agent", None)
     nav = getattr(agent, "navigation", None) if agent is not None else None
     spec = getattr(nav, "_demo_draw_shift", None) if nav is not None else None
     if not isinstance(spec, dict):
         return []
-    lane_id = spec.get("lane_id")
-    if not lane_id:
+    lane_ids = [str(item) for item in (spec.get("lane_ids") or []) if item]
+    if not lane_ids:
         return []
     try:
-        dx = float(spec.get("dx") or 0.0)
-        dy = float(spec.get("dy") or 0.0)
+        lateral = float(spec.get("lateral") or 0.0)
     except (TypeError, ValueError):
         return []
+    if abs(lateral) < 0.05:
+        return []
+    engine = getattr(renderer, "engine", None)
+    if engine is None and agent is not None:
+        engine = getattr(agent, "engine", None)
+    road = getattr(getattr(engine, "current_map", None), "road_network", None)
+    if road is None:
+        return []
+    wanted = set(lane_ids)
     backups: list[tuple[dict, object]] = []
     for block in getattr(getattr(renderer, "map", None), "blocks", []) or []:
         map_data = getattr(block, "map_data", None)
         if not isinstance(map_data, dict):
             continue
-        lane_info = map_data.get(lane_id)
-        if not isinstance(lane_info, dict):
-            continue
-        polyline = lane_info.get("polyline")
-        if polyline is None or len(polyline) < 2:
-            continue
-        backups.append((lane_info, polyline))
-        lane_info["polyline"] = _shift_polyline(polyline, dx, dy, spec.get("connect"))
+        for lane_id in wanted:
+            lane_info = map_data.get(lane_id)
+            if not isinstance(lane_info, dict):
+                continue
+            polyline = lane_info.get("polyline")
+            if polyline is None or len(polyline) < 2:
+                continue
+            try:
+                lane = road.get_lane(lane_id)
+                shifted = _marking_polyline(lane, lateral, polyline)
+            except Exception:
+                shifted = None
+            if not shifted or len(shifted) < 2:
+                continue
+            backups.append((lane_info, polyline))
+            lane_info["polyline"] = shifted
     return backups
 
 

@@ -487,11 +487,12 @@ class DemoSession:
         self._center_right_turn_guide()
 
     def _center_right_turn_guide(self) -> None:
-        """Draw the green route down the inner lane, between its lines.
+        """Draw the green route on the marking between the two lanes.
 
-        The legal route is the rightmost lane, and painting that lane tells
-        the player the answer. The guide instead follows the center of the
-        lane the car starts in, then joins the turn at the junction.
+        The legal route is the rightmost lane. A line down that lane, or down
+        the inner lane that then cuts across to it, gives the answer away.
+        Half a lane toward the inner lane is the dashed line, and the same
+        offset stays on every piece of the route so the line never changes lanes.
         """
         vehicle = self.base_env.vehicle
         nav = getattr(vehicle, "navigation", None)
@@ -499,13 +500,11 @@ class DemoSession:
             return
         checkpoints = [str(item) for item in (getattr(nav, "checkpoints", None) or [])]
         approach = None
-        nxt = None
         for lane_id in checkpoints:
             if ":" in lane_id or lane_id.startswith("junction"):
-                nxt = lane_id
                 break
             approach = lane_id
-        if not approach or not approach.endswith("_0"):
+        if not approach or not approach.endswith("_0") or not checkpoints:
             return
         edge = approach.rsplit("_", 1)[0]
         inner_id = f"{edge}_1"
@@ -516,20 +515,18 @@ class DemoSession:
             sample = min(float(outer.length), float(inner.length)) * 0.5
             outer_xy = outer.position(sample, 0.0)
             inner_xy = inner.position(sample, 0.0)
+            plus = outer.position(sample, 1.0)
         except Exception:
             return
-        connect = None
-        if nxt:
-            try:
-                start = rn.get_lane(nxt).position(0.0, 0.0)
-                connect = (float(start[0]), float(start[1]))
-            except Exception:
-                connect = None
+        dx = float(inner_xy[0] - outer_xy[0])
+        dy = float(inner_xy[1] - outer_xy[1])
+        span = (dx * dx + dy * dy) ** 0.5
+        if span < 0.2:
+            return
+        side = float(plus[0] - outer_xy[0]) * dx + float(plus[1] - outer_xy[1]) * dy
         nav._demo_draw_shift = {
-            "lane_id": approach,
-            "dx": float(inner_xy[0] - outer_xy[0]),
-            "dy": float(inner_xy[1] - outer_xy[1]),
-            "connect": connect,
+            "lane_ids": checkpoints,
+            "lateral": (0.5 * span) if side >= 0.0 else (-0.5 * span),
         }
 
     def _prime_extra_crosswalk_pedestrians(self) -> None:
