@@ -266,8 +266,8 @@ p { margin: 0 0 .6rem; line-height: 1.45; }
   32% { opacity: 1; left: calc(50% - 92px); top: calc(50% - 52px); transform: translate(-50%, 0) rotate(0deg); }
   46% { opacity: 1; left: calc(50% - 62px); top: calc(50% - 24px); transform: translate(-50%, 0) rotate(8deg); }
   64% { opacity: 1; left: calc(50% - 62px); top: calc(50% - 18px); transform: translate(-50%, 0) rotate(0deg); }
-  78% { opacity: 1; left: calc(50% - 4px); top: calc(50% - 28px); transform: translate(-88%, 0) rotate(0deg); }
-  88%, 100% { opacity: 1; left: calc(50% + 4px); top: calc(50% - 32px); transform: translate(-104%, 0) rotate(-16deg); }
+  78% { opacity: 1; left: calc(50% - 78px); top: calc(50% - 22px); transform: translate(-50%, 0) rotate(-4deg); }
+  88%, 100% { opacity: 1; left: calc(50% - 72px); top: calc(50% - 22px); transform: translate(-50%, 0) rotate(-8deg); }
 }
 @keyframes raid-cop-right {
   0%, 22% { opacity: 0; left: calc(50% + 78px); top: calc(50% + 10px); transform: translate(-50%, 0) rotate(0deg); }
@@ -278,7 +278,7 @@ p { margin: 0 0 .6rem; line-height: 1.45; }
 @keyframes raid-door {
   0%, 32% { opacity: 0; transform: rotate(0deg); }
   38% { opacity: 1; transform: rotate(0deg); }
-  50%, 100% { opacity: 1; transform: rotate(-62deg); }
+  50%, 100% { opacity: 1; transform: rotate(68deg); }
 }
 @keyframes raid-driver-free {
   0%, 48% {
